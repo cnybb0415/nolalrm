@@ -11,8 +11,7 @@ CHECK_INTERVAL = 60
 
 BOOKING_URL = f"https://tickets.interpark.com/gates/ticket/{GOODS_CODE}?bc=61776&pc=26000472"
 
-BOT_TOKEN = os.environ["BOT_TOKEN"]
-CHAT_ID = os.environ["CHAT_ID"]
+DISCORD_WEBHOOK_URL = os.environ["DISCORD_WEBHOOK_URL"]
 
 HEADERS = {
     "sec-ch-ua-platform": '"macOS"',
@@ -46,13 +45,8 @@ def fetch_remain_seats(goods_code: str, play_date: str) -> list:
     return resp.json().get("data", {}).get("remainSeat", [])
 
 
-def send_telegram(text: str) -> None:
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-    resp = requests.post(
-        url,
-        data={"chat_id": CHAT_ID, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
-        timeout=10,
-    )
+def send_discord(text: str) -> None:
+    resp = requests.post(DISCORD_WEBHOOK_URL, json={"content": text}, timeout=10)
     resp.raise_for_status()
 
 
@@ -75,13 +69,13 @@ def check_play_date(play_date: str) -> bool:
 
     if available and changed:
         date_fmt = f"{play_date[:4]}.{play_date[4:6]}.{play_date[6:]}"
-        lines = [f"\U0001f3ab <b>2026 KBO 올스타전 취소표 발생!</b>", f"날짜: {date_fmt}", ""]
+        lines = [f"\U0001f3ab **2026 KBO 올스타전 취소표 발생!**", f"날짜: {date_fmt}", ""]
         for seat in available:
             lines.append(f"- {seat['seatGradeName']}: {seat['remainCnt']}석")
         lines.append("")
         lines.append("※ 좌석 구역/열/번호 상세는 로그인 세션이 필요해 조회 불가 (예매 페이지에서 직접 확인)")
         lines.append(BOOKING_URL)
-        send_telegram("\n".join(lines))
+        send_discord("\n".join(lines))
         return True
 
     return False
@@ -94,7 +88,7 @@ def main() -> None:
         for play_date in PLAY_DATES:
             try:
                 if check_play_date(play_date):
-                    log(f"{play_date} 취소표 발생 → 텔레그램 알림 전송")
+                    log(f"{play_date} 취소표 발생 → 디스코드 알림 전송")
                 else:
                     log(f"{play_date} 취소표 없음")
             except requests.RequestException as e:
